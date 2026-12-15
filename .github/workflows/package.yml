@@ -37,14 +37,14 @@ jobs:
             echo "::error::Tag must match mod-package.json (v$version)"
             exit 1
           fi
-          filename="somuchsuba-$version.zip"
+          filename="somuchsuba.zip"
           jq -r '.files[]' mod-package.json | zip -q -MM "dist/$filename" mod-package.json README.md LICENSE THIRD-PARTY-NOTICES.txt -@
           echo "filename=$filename" >> "$GITHUB_OUTPUT"
 
       - name: Upload installable ZIP
         uses: actions/upload-artifact@v7
         with:
-          path: dist/somuchsuba-*.zip
+          path: dist/somuchsuba.zip
           archive: false
           if-no-files-found: error
 
