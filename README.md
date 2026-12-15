@@ -1,6 +1,6 @@
 # somuchsuba
 
-A multiplayer mod for sobosuba
+A multiplayer mod for **[sobosuba by keepeetron](https://store.steampowered.com/app/1946560/sobosuba/)**
 
 ## Playing with Steam friends
 
