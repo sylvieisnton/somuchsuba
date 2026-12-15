@@ -11,3 +11,6 @@ Install the same somuchsuba ZIP on both computers (via the [sobosuba mod manager
 3. Once the players are connected, select **start match**. Use **leave match** from the game menu to disconnect.
 
 Lobbies are friends-only. Steam handles the game connection without manual IP entry or router port forwarding. Invitations use the Steam overlay. Host migration is unsupported.
+
+### AI Usage
+Codex was used for the github actions workflow, assistance with implementing the steam multiplayer api, and general debugging.
