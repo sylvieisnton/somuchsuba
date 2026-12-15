@@ -1,0 +1,34 @@
+name: Package somuchsuba
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Zip Mod Manager files
+        run: |
+          mkdir -p dist
+          version=$(jq -er '.version' mod-package.json)
+          jq -r '.files[]' mod-package.json | zip -q -MM "dist/somuchsuba-$version.zip" mod-package.json README.md LICENSE THIRD-PARTY-NOTICES.txt -@
+
+      - name: Upload installable ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/somuchsuba-*.zip
+          archive: false
+          if-no-files-found: error

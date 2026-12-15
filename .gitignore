@@ -1,3 +1,5 @@
 # both of these contain hardcoded paths currently, may be unignored and fixed soon
 *godot*
 preview.*
+
+/dist/
