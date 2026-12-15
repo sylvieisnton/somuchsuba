@@ -1,6 +1,5 @@
 extends RefCounted
 
-var address = ""
 var hosting = false
 var roster = []
 var seat = 0
@@ -10,36 +9,39 @@ var app
 func _init(root):
 	app = root
 
-func save_address(value):
-	address = value.strip_edges()
-
 func host():
-	app.rules.save_rules()
-	if not app.network.listen(app.rules.capacity()):
-		app.ui.notice = "Could not open UDP port %d." % app.network.PORT
-		app.ui.show_page("rules")
+	if app.network.net or app.steam_rooms.pending != "":
 		return
+	app.rules.save_rules()
 	hosting = true
 	seat = 0
-	roster = [1]
+	roster = []
 	app.ui.show_page("lobby")
+	if app.steam_rooms.local_test:
+		if not app.network.open_local(true):
+			app.steam_rooms.fail("Local test already running")
+			return
+		roster = [1]
+		app.ui.show_page("lobby")
+	else:
+		app.steam_rooms.start_room(app.rules.capacity())
 
-func connect_host(value):
-	save_address(value)
-	if not address.is_valid_ip_address():
-		app.ui.notice = "Enter the host's IP address."
-		app.ui.show_page("join")
-		return
-	if not app.network.join_server(address):
-		app.ui.notice = "Could not connect."
-		app.ui.show_page("join")
+func join_local():
+	if not app.steam_rooms.local_test or app.network.net:
 		return
 	hosting = false
 	roster = []
-	app.elapsed = 0
+	if not app.network.open_local(false):
+		app.steam_rooms.fail("Could not connect to the local test")
+		return
 	app.ui.show_page("lobby")
 
 func arrived(id):
+	if not app.steam_rooms.authorized(id):
+		app.network.net.disconnect_peer(id)
+		return
+	if roster.has(id):
+		return
 	if app.ui.page != "lobby" or roster.size() >= app.rules.capacity():
 		app.network.net.disconnect_peer(id)
 		return
@@ -75,6 +77,7 @@ func leave():
 func begin():
 	if not hosting or roster.size() < 2 or app.ui.page != "lobby":
 		return
+	app.steam_rooms.lock_room()
 	app.network.net.refuse_new_connections = true
 	app.rules.settings[1] = roster.size()
 	app.network.broadcast(["begin",app.rules.settings])

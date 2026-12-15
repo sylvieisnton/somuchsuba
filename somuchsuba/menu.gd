@@ -33,10 +33,9 @@ func local_setup():
 		window.size = Vector2i(half-28,mini(area.size.y-90,int(half*0.8)))
 		window.position = area.position + Vector2i(14+(half if local_role=="guest" else 0),54)
 	window.title = "sobosuba  •  "+local_role
-	app.lobby.address = "127.0.0.1"
 	open_online()
 	show_page("join" if local_role=="guest" else "host")
-	print("[SoMuchSuba] local ",local_role," page ",page," address ",app.lobby.address," profile ",OS.get_user_data_dir())
+	print("[SoMuchSuba] local ",local_role," page ",page," profile ",OS.get_user_data_dir())
 
 func matching_child(model,entry,node):
 	var indices = []
@@ -168,7 +167,7 @@ func native_field(value,hint):
 	return field
 
 func handle_input(event):
-	if page not in ["rules","join"]:
+	if page != "rules":
 		return
 	if event is InputEventMouseButton:
 		for field in rows:
@@ -231,12 +230,11 @@ func native_page():
 			native_action("collaborative",choose.bind(0))
 			native_action("back",show_page.bind("multi"))
 		"join":
-			var field = native_field(app.lobby.address,"host IP address")
-			field.text_changed.connect(app.lobby.save_address)
-			field.text_submitted.connect(app.lobby.connect_host,CONNECT_DEFERRED)
-			native_action("connect",func(): app.lobby.connect_host(field.text))
+			if app.steam_rooms.local_test:
+				native_action("connect to local host",app.lobby.join_local)
+			else:
+				app.steam_rooms.list_friends()
 			native_action("back",show_page.bind("multi"))
-			field.grab_focus()
 		"rules":
 			if app.rules.settings[0]:
 				var fields = []
@@ -253,9 +251,11 @@ func native_page():
 			native_action("back",show_page.bind("host"))
 		"lobby":
 			if app.lobby.roster.is_empty():
-				native_note("connecting…")
+				native_note("creating Steam lobby…" if app.lobby.hosting else "connecting…")
 			else:
 				native_note(app.rules.mode_name().to_lower()+"  ·  %d/%d players  ·  P%d" % [app.lobby.roster.size(),app.rules.capacity(),app.lobby.seat+1])
+				if app.lobby.hosting and app.steam_rooms.lobby_id:
+					native_action("invite friends",app.steam_rooms.invite)
 				if app.lobby.hosting and app.lobby.roster.size() >= 2:
 					native_action("start match",app.lobby.begin)
 				else:

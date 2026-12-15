@@ -8,6 +8,7 @@ var rules
 var ui
 var lobby
 var network
+var steam_rooms
 var pointers
 var sync
 var collab
@@ -34,17 +35,19 @@ func _ready():
 	ui = load_module("menu.gd")
 	lobby = load_module("lobby.gd")
 	network = load_module("network.gd")
+	steam_rooms = load_module("steam.gd")
 	pointers = load_module("cursors.gd")
 	sync = load_module("sync.gd")
 	collab = load_module("modes/collaborative.gd")
 	versus = load_module("modes/competitive.gd")
-	if null in [native, rules, ui, lobby, network, pointers, sync, collab, versus]:
+	if null in [native, rules, ui, lobby, network, steam_rooms, pointers, sync, collab, versus]:
 		push_error("SoMuchSuba installation is incomplete. Reinstall the full mod.")
 		return
 	if not native.bind_native():
 		push_warning("SoMuchSuba requires the game runtime.")
 		return
 	rules.load_rules()
+	steam_rooms.initialize()
 	native.signal_bus.on_sobo_merge.connect(versus.merged)
 	native.signal_bus.on_sobo_launch.connect(collab.launched)
 	native.signal_bus.on_game_over.connect(versus.game_over)
@@ -65,6 +68,7 @@ func _input(event):
 func _process(dt):
 	ui.update_menu(dt)
 	collab.update_hold()
+	steam_rooms.tick(dt)
 	network.poll(dt)
 	if ui.page != "play":
 		return

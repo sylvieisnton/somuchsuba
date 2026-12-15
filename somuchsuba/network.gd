@@ -8,30 +8,49 @@ var app
 func _init(root):
 	app = root
 
-func listen(capacity):
-	net = ENetMultiplayerPeer.new()
-	if net.create_server(PORT, capacity - 1) != OK:
+func open_steam(hosting,owner_id):
+	timeout = 0
+	net = ClassDB.instantiate("SteamMultiplayerPeer")
+	if net == null:
+		return false
+	var port = app.steam_rooms.VIRTUAL_PORT
+	var result = net.create_host(port) if hosting else net.create_client(owner_id,port)
+	if result != OK:
 		net = null
 		return false
-	net.peer_connected.connect(app.lobby.arrived)
-	net.peer_disconnected.connect(app.lobby.departed)
+	if hosting:
+		net.peer_connected.connect(app.lobby.arrived)
+		net.peer_disconnected.connect(app.lobby.departed)
 	return true
 
-func join_server(address):
+func open_local(hosting):
+	if not app.steam_rooms.local_test:
+		return false
 	timeout = 0
 	net = ENetMultiplayerPeer.new()
-	if net.create_client(address, PORT) != OK:
+	net.set_bind_ip("127.0.0.1")
+	var result = net.create_server(PORT,app.rules.capacity()-1) if hosting else net.create_client("127.0.0.1",PORT)
+	if result != OK:
 		net = null
 		return false
+	if hosting:
+		net.peer_connected.connect(app.lobby.arrived)
+		net.peer_disconnected.connect(app.lobby.departed)
 	return true
 
 func close():
-	if net:
-		net.close()
+	var old = net
 	net = null
+	if old:
+		if old.peer_connected.is_connected(app.lobby.arrived):
+			old.peer_connected.disconnect(app.lobby.arrived)
+		if old.peer_disconnected.is_connected(app.lobby.departed):
+			old.peer_disconnected.disconnect(app.lobby.departed)
+		old.close()
+	app.steam_rooms.close()
 
 func send_packet(id,data,reliable,channel=0):
-	net.transfer_channel = channel
+	net.transfer_channel = channel if app.steam_rooms.local_test else 0
 	net.set_target_peer(id)
 	net.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
 	net.put_packet(data)
@@ -93,6 +112,10 @@ func receive(id,msg):
 func poll(dt):
 	if not net:
 		return
+	if net.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED and app.ui.page != "results":
+		app.ui.notice = "connection closed"
+		app.lobby.leave()
+		return
 	if app.ui.page == "results":
 		if net.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
 			net.poll()
@@ -102,7 +125,7 @@ func poll(dt):
 		return
 	net.poll()
 	timeout += dt
-	if app.lobby.ending or net.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED or (app.lobby.roster.is_empty() and timeout>12):
+	if app.lobby.ending or net.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED or (app.lobby.roster.is_empty() and timeout>25):
 		app.ui.notice = "connection closed"
 		app.lobby.leave()
 		return
