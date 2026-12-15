@@ -15,16 +15,26 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      filename: ${{ steps.zip.outputs.filename }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Zip Mod Manager files
+        id: zip
+        shell: bash
         run: |
           mkdir -p dist
           version=$(jq -er '.version' mod-package.json)
-          jq -r '.files[]' mod-package.json | zip -q -MM "dist/somuchsuba-$version.zip" mod-package.json README.md LICENSE THIRD-PARTY-NOTICES.txt -@
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag must match mod-package.json (v$version)"
+            exit 1
+          fi
+          filename="somuchsuba-$version.zip"
+          jq -r '.files[]' mod-package.json | zip -q -MM "dist/$filename" mod-package.json README.md LICENSE THIRD-PARTY-NOTICES.txt -@
+          echo "filename=$filename" >> "$GITHUB_OUTPUT"
 
       - name: Upload installable ZIP
         uses: actions/upload-artifact@v7
@@ -32,3 +42,25 @@ jobs:
           path: dist/somuchsuba-*.zip
           archive: false
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package.outputs.filename }}
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ZIP_NAME: ${{ needs.package.outputs.filename }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/$ZIP_NAME" \
+            --verify-tag --title "SoMuchSuba $GITHUB_REF_NAME" --generate-notes
